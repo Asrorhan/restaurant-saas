@@ -4,6 +4,12 @@ import Menu from './components/Menu';
 import Admin from './components/Admin';
 import RemoteOrder from './components/RemoteOrder';
 
+// NANIM FOOD 
+import NanimMenu from './nanim/NanimMenu';
+import NanimKitchen from './nanim/NanimKitchen';
+import NanimDisplay from './nanim/NanimDisplay';
+import NanimAdmin from './nanim/NanimAdmin';
+
 export default function App() {
   const [currentPath, setCurrentPath] = useState(window.location.pathname);
 
@@ -13,17 +19,16 @@ export default function App() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  if (currentPath === '/kitchen') {
-    return <Kitchen />;
-  }
+  // NANIM FOOD routes
+  if (currentPath === '/nanim/menu') return <NanimMenu />;
+  if (currentPath === '/nanim/kitchen') return <NanimKitchen />;
+  if (currentPath === '/nanim/display') return <NanimDisplay />;
+  if (currentPath === '/nanim/admin') return <NanimAdmin />;
 
-  if (currentPath === '/admin') {
-    return <Admin />;
-  }
-
-  if (currentPath === '/menu') {
-    return <Menu />;
-  }
+  // Chayxana routes (o'zgarishsiz)
+  if (currentPath === '/kitchen') return <Kitchen />;
+  if (currentPath === '/admin') return <Admin />;
+  if (currentPath === '/menu') return <Menu />;
 
   return <RemoteOrder />;
 }

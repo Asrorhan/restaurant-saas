@@ -120,7 +120,6 @@ function MenuManager({
 
                             <div>
                                 <h3 className="font-bold text-slate-800 text-sm">{item.name}</h3>
-                                {/* Admin ro'yxatida tavsifni aniq ko'rsatish */}
                                 <p className="text-xs text-slate-400 mt-0.5">{item.description || 'Tavsif kiritilmagan'}</p>
 
                                 {editingItemId === item.id ? (

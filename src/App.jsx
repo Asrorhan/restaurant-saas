@@ -4,7 +4,7 @@ import Menu from './components/Menu';
 import Admin from './components/Admin';
 import RemoteOrder from './components/RemoteOrder';
 
-// NANIM FOOD 
+// NANIM FOOD
 import NanimMenu from './nanim/NanimMenu';
 import NanimKitchen from './nanim/NanimKitchen';
 import NanimDisplay from './nanim/NanimDisplay';
@@ -19,13 +19,23 @@ export default function App() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  // NANIM FOOD routes
+  const isNanimDomain = window.location.hostname.includes('nanim');
+
+  // NANIM FOOD routes (istalgan domenda /nanim/... ishlashi uchun)
   if (currentPath === '/nanim/menu') return <NanimMenu />;
   if (currentPath === '/nanim/kitchen') return <NanimKitchen />;
   if (currentPath === '/nanim/display') return <NanimDisplay />;
   if (currentPath === '/nanim/admin') return <NanimAdmin />;
 
-  // Chayxana routes (o'zgarishsiz)
+  // nanim-food.vercel.app domenida avtomatik NANIM FOOD ochiladi
+  if (isNanimDomain) {
+    if (currentPath === '/kitchen') return <NanimKitchen />;
+    if (currentPath === '/display') return <NanimDisplay />;
+    if (currentPath === '/admin') return <NanimAdmin />;
+    return <NanimMenu />;
+  }
+
+  // Chayxana routes (chayxana.vercel.app da o'zgarishsiz)
   if (currentPath === '/kitchen') return <Kitchen />;
   if (currentPath === '/admin') return <Admin />;
   if (currentPath === '/menu') return <Menu />;

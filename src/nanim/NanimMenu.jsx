@@ -10,24 +10,46 @@ export default function NanimMenu() {
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
 
-    // Taom detallari modali
     const [selectedItem, setSelectedItem] = useState(null);
-
-    // Ofitsiant chaqirish holati
     const [callingWaiter, setCallingWaiter] = useState(false);
     const [waiterCooldown, setWaiterCooldown] = useState(0);
-
-    // Bildirishnoma (toast)
     const [toast, setToast] = useState(null);
 
     const queryParams = new URLSearchParams(window.location.search);
     const branchId = Number(queryParams.get('branch')) || NANIM_CONFIG.branches[0].id;
     const tableNumber = Number(queryParams.get('table')) || 1;
-    const currentBranch = NANIM_CONFIG.branches.find((b) => b.id === branchId) || NANIM_CONFIG.branches[0];
+    const currentBranch =
+        NANIM_CONFIG.branches.find((b) => b.id === branchId) || NANIM_CONFIG.branches[0];
+
+    const getPrepMinutes = (item) =>
+        Number(item?.prep_time ?? item?.prep_time_minutes) || 5;
 
     const showToast = (message, type = 'success') => {
         setToast({ message, type });
         setTimeout(() => setToast(null), 3500);
+    };
+
+    const fetchMenuData = async (isFirstTime = false) => {
+        if (isFirstTime) setLoading(true);
+
+        const { data: catData } = await supabase
+            .from('categories')
+            .select('*')
+            .eq('tenant_id', NANIM_CONFIG.tenantId)
+            .order('id', { ascending: true });
+
+        if (catData) setCategories(catData);
+
+        const { data: itemData } = await supabase
+            .from('menu_items')
+            .select('*')
+            .eq('tenant_id', NANIM_CONFIG.tenantId)
+            .or(`branch_id.is.null,branch_id.eq.${branchId}`)
+            .order('id', { ascending: false });
+
+        if (itemData) setMenuItems(itemData);
+
+        setLoading(false);
     };
 
     useEffect(() => {
@@ -52,7 +74,6 @@ export default function NanimMenu() {
         };
     }, [branchId]);
 
-    // Ofitsiant chaqirish taymeri
     useEffect(() => {
         if (waiterCooldown <= 0) return;
         const timer = setInterval(() => {
@@ -61,35 +82,14 @@ export default function NanimMenu() {
         return () => clearInterval(timer);
     }, [waiterCooldown]);
 
-    const fetchMenuData = async (isFirstTime = false) => {
-        if (isFirstTime) setLoading(true);
-
-        const { data: catData } = await supabase
-            .from('categories')
-            .select('*')
-            .eq('tenant_id', NANIM_CONFIG.tenantId)
-            .order('sort_order', { ascending: true });
-
-        if (catData) setCategories(catData);
-
-        const { data: itemData } = await supabase
-            .from('menu_items')
-            .select('*')
-            .eq('tenant_id', NANIM_CONFIG.tenantId)
-            .or(`branch_id.is.null,branch_id.eq.${branchId}`)
-            .order('created_at', { ascending: false });
-
-        if (itemData) setMenuItems(itemData);
-
-        setLoading(false);
-    };
-
     const addToCart = (item) => {
         if (!item.is_available) return;
         setCart((prev) => {
             const existing = prev.find((i) => i.id === item.id);
             if (existing) {
-                return prev.map((i) => (i.id === item.id ? { ...i, quantity: i.quantity + 1 } : i));
+                return prev.map((i) =>
+                    i.id === item.id ? { ...i, quantity: i.quantity + 1 } : i
+                );
             }
             return [...prev, { ...item, quantity: 1 }];
         });
@@ -129,13 +129,17 @@ export default function NanimMenu() {
     const submitOrder = async () => {
         if (cart.length === 0) return showToast('Savat bo‘sh!', 'error');
 
-        const addedTotal = cart.reduce((sum, item) => sum + Number(item.price) * item.quantity, 0);
-        const maxPrepMinutes = Math.max(...cart.map((item) => Number(item.prep_time_minutes) || 5));
-        const estimatedReadyAt = new Date(Date.now() + maxPrepMinutes * 60 * 1000).toISOString();
+        const addedTotal = cart.reduce(
+            (sum, item) => sum + Number(item.price) * item.quantity,
+            0
+        );
+        const maxPrepMinutes = Math.max(...cart.map((item) => getPrepMinutes(item)));
+        const estimatedReadyAt = new Date(
+            Date.now() + maxPrepMinutes * 60 * 1000
+        ).toISOString();
 
         setSubmitting(true);
 
-        // 1. Shu stolda hozir ochiq zakas bormi tekshiramiz
         const { data: existingOrders } = await supabase
             .from('orders')
             .select('id, total_price')
@@ -143,14 +147,13 @@ export default function NanimMenu() {
             .eq('branch_id', branchId)
             .eq('table_number', tableNumber)
             .not('status', 'in', '("completed","cancelled")')
-            .order('created_at', { ascending: false })
+            .order('id', { ascending: false })
             .limit(1);
 
         let targetOrderId = null;
         let nextBatchNumber = 1;
 
         if (existingOrders && existingOrders.length > 0) {
-            // Eski zakasga qo'shamiz
             const existingOrder = existingOrders[0];
             targetOrderId = existingOrder.id;
 
@@ -159,7 +162,11 @@ export default function NanimMenu() {
                 .select('batch_number')
                 .eq('order_id', targetOrderId);
 
-            const maxBatch = prevItems?.reduce((max, it) => Math.max(max, Number(it.batch_number) || 1), 0) || 1;
+            const maxBatch =
+                prevItems?.reduce(
+                    (max, it) => Math.max(max, Number(it.batch_number) || 1),
+                    0
+                ) || 1;
             nextBatchNumber = maxBatch + 1;
 
             const newTotalPrice = Number(existingOrder.total_price || 0) + addedTotal;
@@ -168,7 +175,6 @@ export default function NanimMenu() {
                 .from('orders')
                 .update({
                     total_price: newTotalPrice,
-                    status: 'preparing',
                     estimated_ready_at: estimatedReadyAt,
                 })
                 .eq('id', targetOrderId);
@@ -178,7 +184,6 @@ export default function NanimMenu() {
                 return showToast(`Xatolik: ${updateError.message}`, 'error');
             }
         } else {
-            // Yangi zakas ochamiz
             const { data: newOrder, error: orderError } = await supabase
                 .from('orders')
                 .insert([
@@ -205,7 +210,6 @@ export default function NanimMenu() {
             targetOrderId = newOrder.id;
         }
 
-        // 2. Taomlarni yangi batch_number bilan yozamiz
         const orderItemsData = cart.map((item) => ({
             order_id: targetOrderId,
             menu_item_id: item.id,
@@ -217,7 +221,9 @@ export default function NanimMenu() {
             item_status: 'new',
         }));
 
-        const { error: itemsError } = await supabase.from('order_items').insert(orderItemsData);
+        const { error: itemsError } = await supabase
+            .from('order_items')
+            .insert(orderItemsData);
 
         setSubmitting(false);
 
@@ -225,7 +231,9 @@ export default function NanimMenu() {
             showToast(`Xatolik: ${itemsError.message}`, 'error');
         } else {
             setCart([]);
-            showToast(`Buyurtma qabul qilindi! Taxminan ${maxPrepMinutes} daqiqada tayyor bo‘ladi.`);
+            showToast(
+                `Buyurtma qabul qilindi! Taxminan ${maxPrepMinutes} daqiqada tayyor bo‘ladi.`
+            );
         }
     };
 
@@ -253,7 +261,6 @@ export default function NanimMenu() {
 
     return (
         <div className="max-w-md mx-auto bg-slate-50 min-h-screen p-4 font-sans pb-32">
-            {/* Yuqori bildirishnoma */}
             {toast && (
                 <div
                     className={`fixed top-4 left-4 right-4 max-w-md mx-auto z-50 px-4 py-3 rounded-2xl shadow-lg text-xs font-bold text-white transition ${toast.type === 'error' ? 'bg-rose-600' : 'bg-emerald-600'
@@ -263,7 +270,6 @@ export default function NanimMenu() {
                 </div>
             )}
 
-            {/* Header + Ofitsiant chaqirish */}
             <div className="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
                 <div>
                     <h1 className="text-xl font-black text-slate-900">{NANIM_CONFIG.name}</h1>
@@ -281,19 +287,20 @@ export default function NanimMenu() {
                     onClick={handleCallWaiter}
                     disabled={callingWaiter || waiterCooldown > 0}
                     className={`px-3.5 py-2.5 rounded-xl text-xs font-extrabold transition shadow-sm ${waiterCooldown > 0
-                        ? 'bg-amber-100 text-amber-800 border border-amber-300'
-                        : 'bg-amber-500 hover:bg-amber-600 text-white active:scale-95'
+                            ? 'bg-amber-100 text-amber-800 border border-amber-300'
+                            : 'bg-amber-500 hover:bg-amber-600 text-white active:scale-95'
                         }`}
                 >
                     {waiterCooldown > 0 ? `Chaqirildi (${waiterCooldown}s)` : '🔔 Ofitsiantni chaqirish'}
                 </button>
             </div>
 
-            {/* Kategoriyalar */}
             <div className="flex gap-2 overflow-x-auto pb-3 mb-4 no-scrollbar">
                 <button
                     onClick={() => setSelectedCategory('all')}
-                    className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition ${selectedCategory === 'all' ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 border border-slate-200'
+                    className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition ${selectedCategory === 'all'
+                            ? 'bg-slate-900 text-white'
+                            : 'bg-white text-slate-600 border border-slate-200'
                         }`}
                 >
                     Barchasi
@@ -302,7 +309,9 @@ export default function NanimMenu() {
                     <button
                         key={cat.id}
                         onClick={() => setSelectedCategory(cat.id)}
-                        className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition ${selectedCategory === cat.id ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 border border-slate-200'
+                        className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition ${selectedCategory === cat.id
+                                ? 'bg-slate-900 text-white'
+                                : 'bg-white text-slate-600 border border-slate-200'
                             }`}
                     >
                         {cat.name}
@@ -310,7 +319,6 @@ export default function NanimMenu() {
                 ))}
             </div>
 
-            {/* Taomlar ro'yxati */}
             {filteredItems.length === 0 ? (
                 <div className="text-center py-12 text-slate-400 text-sm font-medium">
                     Hozircha bu bo‘limda taomlar yo‘q.
@@ -320,14 +328,16 @@ export default function NanimMenu() {
                     {filteredItems.map((item) => {
                         const cartItem = cart.find((i) => i.id === item.id);
                         const isAvailable = item.is_available;
+                        const prepMin = getPrepMinutes(item);
 
                         return (
                             <div
                                 key={item.id}
-                                className={`p-3.5 rounded-2xl border transition flex justify-between items-center gap-3 ${isAvailable ? 'bg-white border-slate-200' : 'bg-slate-100 border-slate-200 opacity-60'
+                                className={`p-3.5 rounded-2xl border transition flex justify-between items-center gap-3 ${isAvailable
+                                        ? 'bg-white border-slate-200'
+                                        : 'bg-slate-100 border-slate-200 opacity-60'
                                     }`}
                             >
-                                {/* Bosilganda modal ochiladigan qism */}
                                 <div
                                     onClick={() => setSelectedItem(item)}
                                     className="flex items-center gap-3 flex-1 cursor-pointer"
@@ -354,18 +364,21 @@ export default function NanimMenu() {
                                             )}
                                         </div>
                                         {item.description && (
-                                            <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">{item.description}</p>
+                                            <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">
+                                                {item.description}
+                                            </p>
                                         )}
                                         <div className="flex items-center gap-2 mt-1.5">
-                                            <span className="text-sm font-extrabold text-slate-900">{formatUZS(item.price)}</span>
+                                            <span className="text-sm font-extrabold text-slate-900">
+                                                {formatUZS(item.price)}
+                                            </span>
                                             <span className="text-[10px] text-slate-400 font-semibold">
-                                                • ~{item.prep_time_minutes || 5} daq
+                                                • ~{prepMin} daq
                                             </span>
                                         </div>
                                     </div>
                                 </div>
 
-                                {/* Savat tugmalari */}
                                 <div className="flex-shrink-0">
                                     {!isAvailable ? (
                                         <button
@@ -382,7 +395,9 @@ export default function NanimMenu() {
                                             >
                                                 -
                                             </button>
-                                            <span className="text-xs font-bold min-w-[16px] text-center">{cartItem.quantity}</span>
+                                            <span className="text-xs font-bold min-w-[16px] text-center">
+                                                {cartItem.quantity}
+                                            </span>
                                             <button
                                                 onClick={() => addToCart(item)}
                                                 className="w-7 h-7 flex items-center justify-center font-bold"
@@ -405,7 +420,6 @@ export default function NanimMenu() {
                 </div>
             )}
 
-            {/* Taom detallari modali */}
             {selectedItem && (
                 <div
                     onClick={() => setSelectedItem(null)}
@@ -439,7 +453,7 @@ export default function NanimMenu() {
                             <div className="flex justify-between items-start gap-3">
                                 <h2 className="text-xl font-black text-slate-900">{selectedItem.name}</h2>
                                 <span className="text-xs bg-slate-100 text-slate-700 font-bold px-2.5 py-1 rounded-lg whitespace-nowrap">
-                                    ⏱ ~{selectedItem.prep_time_minutes || 5} daqiqa
+                                    ⏱ ~{getPrepMinutes(selectedItem)} daqiqa
                                 </span>
                             </div>
 
@@ -448,7 +462,9 @@ export default function NanimMenu() {
                             </p>
 
                             <div className="flex items-center justify-between mt-6 pt-4 border-t border-slate-100">
-                                <span className="text-xl font-black text-slate-900">{formatUZS(selectedItem.price)}</span>
+                                <span className="text-xl font-black text-slate-900">
+                                    {formatUZS(selectedItem.price)}
+                                </span>
 
                                 {selectedItem.is_available ? (
                                     (() => {
@@ -489,7 +505,6 @@ export default function NanimMenu() {
                 </div>
             )}
 
-            {/* Pastki savat paneli */}
             {cart.length > 0 && (
                 <div className="fixed bottom-4 left-4 right-4 max-w-md mx-auto bg-slate-900 text-white p-4 rounded-2xl shadow-2xl flex justify-between items-center z-40">
                     <div>
@@ -497,7 +512,9 @@ export default function NanimMenu() {
                             {cart.reduce((a, b) => a + b.quantity, 0)} ta taom tanlandi
                         </span>
                         <span className="text-lg font-black">
-                            {formatUZS(cart.reduce((a, b) => a + Number(b.price) * b.quantity, 0))}
+                            {formatUZS(
+                                cart.reduce((a, b) => a + Number(b.price) * b.quantity, 0)
+                            )}
                         </span>
                     </div>
                     <button

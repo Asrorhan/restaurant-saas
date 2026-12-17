@@ -7,6 +7,8 @@ import OrderList from '../components/OrderList';
 import MenuManager from '../components/MenuManager';
 import { translations } from '../translations';
 
+const CHAYXANA_TENANT_ID = 1;
+
 function Admin() {
     const [categories, setCategories] = useState([]);
     const [menuItems, setMenuItems] = useState([]);
@@ -15,7 +17,7 @@ function Admin() {
     const [price, setPrice] = useState('');
     const [description, setDescription] = useState('');
     const [categoryId, setCategoryId] = useState('');
-    const [tenantId, setTenantId] = useState(null);
+    const [tenantId, setTenantId] = useState(CHAYXANA_TENANT_ID);
     const [orders, setOrders] = useState([]);
     const [commisionRate, setCommisionRate] = useState(5);
     const [activeTab, setActiveTab] = useState('orders');
@@ -25,7 +27,6 @@ function Admin() {
     const [dateFilter, setDateFilter] = useState('today');
     const [lang, setLang] = useState('ru');
 
-    // Filial / Ish vaqti holati uchun state-lar
     const [branch, setBranch] = useState({ name: '', is_open: true, open_time: '09:00', close_time: '23:00' });
 
     const [imageFile, setImageFile] = useState(null);
@@ -116,34 +117,43 @@ function Admin() {
 
     const fetchData = async () => {
         setLoading(true);
-        const { data: catData } = await supabase.from('categories').select('*');
+
+        const { data: catData } = await supabase
+            .from('categories')
+            .select('*')
+            .eq('tenant_id', CHAYXANA_TENANT_ID);
         if (catData) {
             setCategories(catData);
             if (catData.length > 0) setCategoryId(catData[0].id);
         }
 
-        const { data: tenantData } = await supabase.from('tenants').select('id').limit(1);
-        if (tenantData && tenantData.length > 0) setTenantId(tenantData[0].id);
+        setTenantId(CHAYXANA_TENANT_ID);
 
         const { data: itemData } = await supabase
             .from('menu_items')
             .select('*')
+            .eq('tenant_id', CHAYXANA_TENANT_ID)
             .order('category_id', { ascending: true })
             .order('created_at', { ascending: false });
-
         if (itemData) setMenuItems(itemData);
 
-        const { data: ordersData } = await supabase.from('orders').select('*').order('created_at', { ascending: false });
+        const { data: ordersData } = await supabase
+            .from('orders')
+            .select('*')
+            .eq('tenant_id', CHAYXANA_TENANT_ID)
+            .order('created_at', { ascending: false });
         if (ordersData) setOrders(ordersData);
 
-        // 1-filial sozlamalarini bazadan olish
-        const { data: branchData } = await supabase.from('branches').select('*').eq('id', 1).single();
+        const { data: branchData } = await supabase
+            .from('branches')
+            .select('*')
+            .eq('id', 1)
+            .single();
         if (branchData) setBranch(branchData);
 
         setLoading(false);
     };
 
-    // Ish vaqtini saqlash funksiyasi
     const handleSaveBranchSettings = async (e) => {
         e.preventDefault();
         const { error } = await supabase
@@ -199,10 +209,9 @@ function Admin() {
             imageUrl = publicUrlData.publicUrl;
         }
 
-        const tenantId = categories[0]?.tenant_id;
         const { data, error } = await supabase.from('menu_items').insert([
             {
-                tenant_id: tenantId,
+                tenant_id: CHAYXANA_TENANT_ID,
                 category_id: categoryId,
                 name,
                 description,
@@ -274,7 +283,6 @@ function Admin() {
                 </div>
             </div>
 
-            {/* Tab menyular */}
             <div className="flex gap-2 mb-6 border-b pb-3">
                 <button
                     onClick={() => setActiveTab('orders')}
@@ -365,7 +373,6 @@ function Admin() {
                 />
             )}
 
-            {/* Ish vaqti sozlamalari tabi */}
             {activeTab === 'settings' && (
                 <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm max-w-lg mx-auto">
                     <h2 className="text-lg font-black text-slate-800 mb-4">{t.branchSettings}</h2>

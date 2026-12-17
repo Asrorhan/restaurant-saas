@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { supabase } from '../supabase';
 import { translations } from '../translations';
 
+const CHAYXANA_TENANT_ID = 1;
+
 function Kitchen() {
     const [orders, setOrders] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -21,6 +23,7 @@ function Kitchen() {
                     menu_items (name, price)
                 )
             `)
+            .eq('tenant_id', CHAYXANA_TENANT_ID)
             .in('status', ['new', 'in_prep', 'ready'])
             .order('created_at', { ascending: true });
 
@@ -57,10 +60,15 @@ function Kitchen() {
         fetchOrders();
 
         const channel = supabase
-            .channel('kds-realtime-channel')
+            .channel(`kds-realtime-chayxana-${CHAYXANA_TENANT_ID}`)
             .on(
                 'postgres_changes',
-                { event: '*', schema: 'public', table: 'orders' },
+                {
+                    event: '*',
+                    schema: 'public',
+                    table: 'orders',
+                    filter: `tenant_id=eq.${CHAYXANA_TENANT_ID}`
+                },
                 (payload) => {
                     if (payload.eventType === 'INSERT') {
                         playAlertSound();
@@ -79,7 +87,8 @@ function Kitchen() {
         const { error } = await supabase
             .from('orders')
             .update({ status: newStatus })
-            .eq('id', orderId);
+            .eq('id', orderId)
+            .eq('tenant_id', CHAYXANA_TENANT_ID);
 
         if (!error) {
             fetchOrders();
@@ -98,8 +107,8 @@ function Kitchen() {
                         key={l}
                         onClick={() => setLang(l)}
                         className={`px-2.5 py-1 text-[10px] font-black rounded-lg uppercase border transition ${lang === l
-                                ? 'bg-amber-500 text-slate-950 border-amber-500'
-                                : 'bg-slate-800 text-slate-400 border-slate-700 hover:bg-slate-700'
+                            ? 'bg-amber-500 text-slate-950 border-amber-500'
+                            : 'bg-slate-800 text-slate-400 border-slate-700 hover:bg-slate-700'
                             }`}
                     >
                         {l}

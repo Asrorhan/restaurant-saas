@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { supabase } from '../supabase';
 import { translations } from '../translations';
 
+const CHAYXANA_TENANT_ID = 1;
+
 export default function Menu() {
     const [categories, setCategories] = useState([]);
     const [menuItems, setMenuItems] = useState([]);
@@ -24,10 +26,15 @@ export default function Menu() {
         fetchMenuData(true);
 
         const channel = supabase
-            .channel('menu-changes')
+            .channel(`menu-changes-chayxana-${CHAYXANA_TENANT_ID}`)
             .on(
                 'postgres_changes',
-                { event: '*', schema: 'public', table: 'menu_items' },
+                {
+                    event: '*',
+                    schema: 'public',
+                    table: 'menu_items',
+                    filter: `tenant_id=eq.${CHAYXANA_TENANT_ID}`
+                },
                 () => {
                     fetchMenuData(false);
                 }
@@ -42,10 +49,17 @@ export default function Menu() {
     const fetchMenuData = async (isFirstTime = false) => {
         if (isFirstTime) setLoading(true);
 
-        const { data: catData } = await supabase.from('categories').select('*');
+        const { data: catData } = await supabase
+            .from('categories')
+            .select('*')
+            .eq('tenant_id', CHAYXANA_TENANT_ID);
         if (catData) setCategories(catData);
 
-        const { data: itemData } = await supabase.from('menu_items').select('*').order('created_at', { ascending: false });
+        const { data: itemData } = await supabase
+            .from('menu_items')
+            .select('*')
+            .eq('tenant_id', CHAYXANA_TENANT_ID)
+            .order('created_at', { ascending: false });
         if (itemData) setMenuItems(itemData);
 
         setLoading(false);
@@ -73,9 +87,7 @@ export default function Menu() {
     const submitOrder = async () => {
         if (cart.length === 0) return alert(t.emptyCartAlert);
 
-        const tenantId = categories[0]?.tenant_id || menuItems[0]?.tenant_id;
-        if (!tenantId) return alert(t.closedAlert);
-
+        const tenantId = CHAYXANA_TENANT_ID;
         const parsedTableNumber = Number(tableNumber) || 0;
         const totalPrice = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
@@ -226,7 +238,6 @@ export default function Menu() {
                                             </span>
                                         )}
                                     </div>
-                                    {/* Taom tavsifi (Bolt Food uslubida kichik matn bilan) */}
                                     <p className="text-[11px] text-slate-400 mt-0.5 line-clamp-2">{item.description}</p>
                                     <span className="text-sm font-extrabold text-slate-900 block mt-2">
                                         €{Number(item.price).toFixed(2)}

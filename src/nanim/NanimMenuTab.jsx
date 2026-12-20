@@ -7,12 +7,11 @@ export default function NanimMenuTab() {
     const [menuItems, setMenuItems] = useState([]);
     const [loading, setLoading] = useState(true);
 
-    // Yangi bo'lim (kategoriya)
     const [newCategory, setNewCategory] = useState('');
     const [addingCat, setAddingCat] = useState(false);
+    const [catBusyId, setCatBusyId] = useState(null);
 
-    // Yangi taom formasi
-    const [targetBranch, setTargetBranch] = useState('all'); // 'all' | '3' | '4'
+    const [targetBranch, setTargetBranch] = useState('all');
     const [categoryId, setCategoryId] = useState('');
     const [name, setName] = useState('');
     const [price, setPrice] = useState('');
@@ -21,8 +20,7 @@ export default function NanimMenuTab() {
     const [imageFile, setImageFile] = useState(null);
     const [saving, setSaving] = useState(false);
 
-    // Ro'yxat filtri
-    const [branchFilter, setBranchFilter] = useState('all'); // 'all' | '3' | '4'
+    const [branchFilter, setBranchFilter] = useState('all');
 
     const fetchMenuData = useCallback(async () => {
         setLoading(true);
@@ -35,25 +33,31 @@ export default function NanimMenuTab() {
 
         const cats = catData || [];
         setCategories(cats);
-        if (cats.length > 0 && !categoryId) {
-            setCategoryId(String(cats[0].id));
+        if (cats.length > 0) {
+            setCategoryId((prev) =>
+                prev && cats.some((c) => String(c.id) === String(prev))
+                    ? prev
+                    : String(cats[0].id)
+            );
+        } else {
+            setCategoryId('');
         }
 
         const { data: itemsData } = await supabase
             .from('menu_items')
             .select('*')
             .eq('tenant_id', NANIM_CONFIG.tenantId)
-            .order('id', { ascending: false });
+            .order('created_at', { ascending: true })
+            .order('branch_id', { ascending: true })
 
         setMenuItems(itemsData || []);
         setLoading(false);
-    }, [categoryId]);
+    }, []);
 
     useEffect(() => {
         fetchMenuData();
     }, [fetchMenuData]);
 
-    // Bo'lim qo'shish
     const handleAddCategory = async (e) => {
         e.preventDefault();
         if (!newCategory.trim()) return;
@@ -81,7 +85,60 @@ export default function NanimMenuTab() {
         }
     };
 
-    // Taom qo'shish ("Ikkala filialga" tanlansa har bir filialga alohida yozadi)
+    const handleRenameCategory = async (cat) => {
+        const nextName = prompt(`"${cat.name}" bo‘limi uchun yangi nom:`, cat.name);
+        if (nextName === null) return;
+        const trimmed = nextName.trim();
+        if (!trimmed || trimmed === cat.name) return;
+
+        setCatBusyId(cat.id);
+        try {
+            const { error } = await supabase
+                .from('categories')
+                .update({ name: trimmed })
+                .eq('id', cat.id)
+                .eq('tenant_id', NANIM_CONFIG.tenantId);
+
+            if (error) throw error;
+            await fetchMenuData();
+        } catch (err) {
+            alert('Xatolik: ' + err.message);
+        } finally {
+            setCatBusyId(null);
+        }
+    };
+
+    const handleDeleteCategory = async (cat) => {
+        const linkedItems = menuItems.filter(
+            (item) => String(item.category_id) === String(cat.id)
+        );
+
+        if (linkedItems.length > 0) {
+            alert(
+                `"${cat.name}" bo‘limida ${linkedItems.length} ta taom bor. Avval ularni o‘chiring yoki boshqa bo‘limga o‘tkazing.`
+            );
+            return;
+        }
+
+        if (!confirm(`"${cat.name}" bo‘limini o‘chirasizmi?`)) return;
+
+        setCatBusyId(cat.id);
+        try {
+            const { error } = await supabase
+                .from('categories')
+                .delete()
+                .eq('id', cat.id)
+                .eq('tenant_id', NANIM_CONFIG.tenantId);
+
+            if (error) throw error;
+            await fetchMenuData();
+        } catch (err) {
+            alert('Xatolik: ' + err.message);
+        } finally {
+            setCatBusyId(null);
+        }
+    };
+
     const handleAddItem = async (e) => {
         e.preventDefault();
         if (!name.trim() || !price || !categoryId) {
@@ -113,7 +170,7 @@ export default function NanimMenuTab() {
             const rowsToInsert = targetBranchIds.map((bId) => ({
                 tenant_id: NANIM_CONFIG.tenantId,
                 branch_id: bId,
-                category_id: Number(categoryId),
+                category_id: categoryId,
                 name: name.trim(),
                 price: Number(price),
                 prep_time: Number(prepTime) || 5,
@@ -140,7 +197,6 @@ export default function NanimMenuTab() {
         }
     };
 
-    // Mavjud / Tugadi (Stop-list) almashtirish
     const toggleAvailability = async (item) => {
         const { error } = await supabase
             .from('menu_items')
@@ -150,7 +206,6 @@ export default function NanimMenuTab() {
         if (!error) fetchMenuData();
     };
 
-    // Narxni tez tahrirlash
     const handleEditPrice = async (item) => {
         const nextPrice = prompt(`"${item.name}" uchun yangi narx (so‘m):`, String(item.price));
         if (nextPrice === null) return;
@@ -168,7 +223,6 @@ export default function NanimMenuTab() {
         if (!error) fetchMenuData();
     };
 
-    // Taomni o'chirish
     const handleDeleteItem = async (item) => {
         if (!confirm(`"${item.name}" taomini o‘chirasizmi?`)) return;
         const { error } = await supabase.from('menu_items').delete().eq('id', item.id);
@@ -187,16 +241,15 @@ export default function NanimMenuTab() {
     };
 
     const getCategoryName = (cId) => {
-        const found = categories.find((c) => Number(c.id) === Number(cId));
+        const found = categories.find((c) => String(c.id) === String(cId));
         return found ? found.name : 'Bo‘limsiz';
     };
 
     return (
         <div className="space-y-6">
-            {/* 1. Bo'lim (Kategoriya) qo'shish */}
             <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-sm">
                 <h2 className="text-sm font-black text-slate-900 mb-3">
-                    📁 Bo‘lim (Kategoriya) qo‘shish
+                    📁 Bo‘lim (Kategoriya) qo‘shish va boshqarish
                 </h2>
                 <form onSubmit={handleAddCategory} className="flex flex-col sm:flex-row gap-2.5">
                     <input
@@ -214,9 +267,47 @@ export default function NanimMenuTab() {
                         {addingCat ? 'Qo‘shilmoqda...' : '+ Qo‘shish'}
                     </button>
                 </form>
+
+                {categories.length > 0 && (
+                    <div className="flex flex-wrap gap-2 mt-4 pt-4 border-t border-slate-100">
+                        {categories.map((cat) => {
+                            const count = menuItems.filter(
+                                (item) => String(item.category_id) === String(cat.id)
+                            ).length;
+                            const busy = catBusyId === cat.id;
+
+                            return (
+                                <div
+                                    key={cat.id}
+                                    className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5"
+                                >
+                                    <span className="text-xs font-bold text-slate-800">
+                                        {cat.name}{' '}
+                                        <span className="text-slate-400 font-semibold">({count})</span>
+                                    </span>
+                                    <button
+                                        type="button"
+                                        disabled={busy}
+                                        onClick={() => handleRenameCategory(cat)}
+                                        className="text-[11px] font-bold text-slate-600 hover:text-slate-900 cursor-pointer disabled:opacity-40"
+                                    >
+                                        ✏️
+                                    </button>
+                                    <button
+                                        type="button"
+                                        disabled={busy}
+                                        onClick={() => handleDeleteCategory(cat)}
+                                        className="text-[11px] font-bold text-rose-600 hover:text-rose-700 cursor-pointer disabled:opacity-40"
+                                    >
+                                        ✕
+                                    </button>
+                                </div>
+                            );
+                        })}
+                    </div>
+                )}
             </div>
 
-            {/* 2. Yangi taom qo'shish */}
             <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-sm">
                 <h2 className="text-sm font-black text-slate-900 mb-4">➕ Yangi taom qo‘shish</h2>
 
@@ -327,7 +418,6 @@ export default function NanimMenuTab() {
                 </form>
             </div>
 
-            {/* 3. Mavjud taomlar ro'yxati */}
             <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-sm">
                 <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                     <h2 className="text-sm font-black text-slate-900">

@@ -21,7 +21,7 @@ export default function App() {
 
   const isNanimDomain = window.location.hostname.includes('nanim');
 
-  // NANIM FOOD routes (istalgan domenda /nanim/... ishlashi uchun)
+  // NANIM FOOD routes 
   if (currentPath === '/nanim/menu') return <NanimMenu />;
   if (currentPath === '/nanim/kitchen') return <NanimKitchen />;
   if (currentPath === '/nanim/display') return <NanimDisplay />;
@@ -35,7 +35,7 @@ export default function App() {
     return <NanimMenu />;
   }
 
-  // Chayxana routes (chayxana.vercel.app da o'zgarishsiz)
+  // Chayxana routes 
   if (currentPath === '/kitchen') return <Kitchen />;
   if (currentPath === '/admin') return <Admin />;
   if (currentPath === '/menu') return <Menu />;

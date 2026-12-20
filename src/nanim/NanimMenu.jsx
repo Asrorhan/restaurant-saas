@@ -45,7 +45,7 @@ export default function NanimMenu() {
             .select('*')
             .eq('tenant_id', NANIM_CONFIG.tenantId)
             .or(`branch_id.is.null,branch_id.eq.${branchId}`)
-            .order('id', { ascending: false });
+            .order('created_at', { ascending: true });
 
         if (itemData) setMenuItems(itemData);
 
@@ -147,7 +147,7 @@ export default function NanimMenu() {
             .eq('branch_id', branchId)
             .eq('table_number', tableNumber)
             .not('status', 'in', '("completed","cancelled")')
-            .order('id', { ascending: false })
+            .order('created_at', { ascending: true })
             .limit(1);
 
         let targetOrderId = null;
@@ -287,8 +287,8 @@ export default function NanimMenu() {
                     onClick={handleCallWaiter}
                     disabled={callingWaiter || waiterCooldown > 0}
                     className={`px-3.5 py-2.5 rounded-xl text-xs font-extrabold transition shadow-sm ${waiterCooldown > 0
-                            ? 'bg-amber-100 text-amber-800 border border-amber-300'
-                            : 'bg-amber-500 hover:bg-amber-600 text-white active:scale-95'
+                        ? 'bg-amber-100 text-amber-800 border border-amber-300'
+                        : 'bg-amber-500 hover:bg-amber-600 text-white active:scale-95'
                         }`}
                 >
                     {waiterCooldown > 0 ? `Chaqirildi (${waiterCooldown}s)` : '🔔 Ofitsiantni chaqirish'}
@@ -299,8 +299,8 @@ export default function NanimMenu() {
                 <button
                     onClick={() => setSelectedCategory('all')}
                     className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition ${selectedCategory === 'all'
-                            ? 'bg-slate-900 text-white'
-                            : 'bg-white text-slate-600 border border-slate-200'
+                        ? 'bg-slate-900 text-white'
+                        : 'bg-white text-slate-600 border border-slate-200'
                         }`}
                 >
                     Barchasi
@@ -310,8 +310,8 @@ export default function NanimMenu() {
                         key={cat.id}
                         onClick={() => setSelectedCategory(cat.id)}
                         className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition ${selectedCategory === cat.id
-                                ? 'bg-slate-900 text-white'
-                                : 'bg-white text-slate-600 border border-slate-200'
+                            ? 'bg-slate-900 text-white'
+                            : 'bg-white text-slate-600 border border-slate-200'
                             }`}
                     >
                         {cat.name}
@@ -334,8 +334,8 @@ export default function NanimMenu() {
                             <div
                                 key={item.id}
                                 className={`p-3.5 rounded-2xl border transition flex justify-between items-center gap-3 ${isAvailable
-                                        ? 'bg-white border-slate-200'
-                                        : 'bg-slate-100 border-slate-200 opacity-60'
+                                    ? 'bg-white border-slate-200'
+                                    : 'bg-slate-100 border-slate-200 opacity-60'
                                     }`}
                             >
                                 <div

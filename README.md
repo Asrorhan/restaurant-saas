@@ -1,16 +1,32 @@
-# React + Vite
+# Restaurant SaaS Platform
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Multi-tenant, multi-branch QR-menu, order management, and AI sales analytics platform for restaurants and cafes (including **NANIM FOOD**, **Chayxana**, and other configurable venues).
 
-Currently, two official plugins are available:
+## Features
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **Multi-Tenant / Multi-Branch Architecture**: Separate configurations, menus, orders, and QR codes per restaurant and branch.
+- **Customer QR Menu**: Branch & table-aware digital menu with real-time order placement and waiter call.
+- **Admin Panel**: Menu & category management, working hours, Excel report export (`exceljs`), and order status tracking.
+- **AI Sales Analyst**: Powered by Google Gemini (`gemini-3.5-flash-lite`) via a secure Vercel Serverless Function (`/api/nanim-ai`) for sales insights and business recommendations.
 
-## React Compiler
+## Tech Stack
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- **Frontend:** React, Vite, Tailwind CSS
+- **Database & Realtime:** Supabase
+- **AI & Serverless:** Vercel Serverless Functions, Google Gemini API
+- **Deployment:** Vercel
 
-## Expanding the Oxlint configuration
+## Environment Variables
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+Configure these in your local `.env` and **Vercel Project Settings → Environment Variables**:
+
+- `VITE_SUPABASE_URL` — Supabase project URL
+- `VITE_SUPABASE_ANON_KEY` — Supabase anon public key
+- `GEMINI_API_KEY` — Google AI Studio API key (server-side only)
+
+## Local Development
+
+\`\`\`bash
+npm install
+npm run dev
+\`\`\`

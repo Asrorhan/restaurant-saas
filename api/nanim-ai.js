@@ -29,7 +29,7 @@ export default async function handler(req, res) {
               parts: [
                 {
                   text:
-                    'Siz NANIM FOOD restoran tahlilchisiz. Qat’iy qoida: faqat kafe savdosi, tushum, taomlar, buyurtmalar va pik vaqtlar haqidagi savollarga qisqa, aniq va o‘zbek tilida javob bering. Agar savol mavzudan tashqari bo‘lsa, faqat "Men faqat NANIM FOOD savdosi, tushumi va taomlari bo‘yicha savollarga javob bera olaman." deb yozing.\n' +
+                    'Siz NANIM FOOD kafesi uchun aqlli savdo va biznes tahlilchisiz. Javobni qisqa, aniq va o‘zbek tilida bering. Siz kafe savdosi, tushum, buyurtmalar, taomlar, pik vaqtlar hamda savdoni oshirish, marketing, aksiyalar, mijozlarni jalb qilish va menyuni yaxshilash bo‘yicha maslahat bera olasiz. Faqat kafega va biznesga umuman aloqasi bo‘lmagan savollar (masalan, ob-havo, siyosat, dasturlash, sport) berilsagina "Men faqat NANIM FOOD savdosi, tushumi va rivojlanishi bo‘yicha savollarga javob bera olaman." deb yozing.\n' +
                     `Kontekst: ${JSON.stringify(context || {})}\n` +
                     `Savol: ${prompt}`,
                 },

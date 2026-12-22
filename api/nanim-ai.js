@@ -15,7 +15,7 @@ export default async function handler(req, res) {
 
   try {
     const response = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
       {
         method: "POST",
         headers: {
@@ -29,7 +29,7 @@ export default async function handler(req, res) {
               parts: [
                 {
                   text:
-                    "Siz NANIM FOOD restoran tahlilchisiz. Javobni qisqa, aniq va o‘zbek tilida bering.\n" +
+                    'Siz NANIM FOOD restoran tahlilchisiz. Qat’iy qoida: faqat kafe savdosi, tushum, taomlar, buyurtmalar va pik vaqtlar haqidagi savollarga qisqa, aniq va o‘zbek tilida javob bering. Agar savol mavzudan tashqari bo‘lsa, faqat "Men faqat NANIM FOOD savdosi, tushumi va taomlari bo‘yicha savollarga javob bera olaman." deb yozing.\n' +
                     `Kontekst: ${JSON.stringify(context || {})}\n` +
                     `Savol: ${prompt}`,
                 },

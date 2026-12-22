@@ -130,42 +130,31 @@ export default function NanimStatsTab({ orders = [], orderItems = [], onUpdateOr
         setAskingAi(true);
         setAiAnswer('');
 
-        const apiKey = import.meta.env.VITE_GEMINI_API_KEY;
-        if (!apiKey) {
-            setAiAnswer(
-                `${analytics.summaryText} (Eslatma: erkin savol-javob uchun .env faylga VITE_GEMINI_API_KEY qo‘shing).`
-            );
-            setAskingAi(false);
-            return;
-        }
-
         try {
-            const response = await fetch(
-                `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
-                {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        contents: [
-                            {
-                                parts: [
-                                    {
-                                        text: `Sen NANIM FOOD kafesi egasi uchun o'zbek tilidagi savdo tahlilchisan. Qat'iy qoida: faqat kafe savdosi, tushum, taomlar va pik vaqtlar haqidagi savollarga qisqa javob ber. Agar savol mavzudan tashqari yoki tushunarsiz bo'lsa, faqat "Men faqat NANIM FOOD savdosi, tushumi va taomlari bo'yicha savollarga javob bera olaman" deb yoz. Ma'lumotlar: Jami tushum ${formatUZS(
-                                            analytics.totalRevenue
-                                        )}, buyurtmalar ${analytics.totalOrders} ta, pik vaqt ${analytics.peakLabel
-                                            }, top taomlar: ${JSON.stringify(analytics.topItems)}. Savol: ${question.trim()}`,
-                                    },
-                                ],
-                            },
-                        ],
-                    }),
-                }
-            );
+            const response = await fetch('/api/nanim-ai', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    prompt: question.trim(),
+                    context: {
+                        branch: selectedBranch,
+                        period: dateFilter,
+                        totalRevenue: formatUZS(analytics.totalRevenue),
+                        totalOrders: analytics.totalOrders,
+                        peakLabel: analytics.peakLabel,
+                        topItems: analytics.topItems,
+                    },
+                }),
+            });
 
             const data = await response.json();
-            setAiAnswer(data?.candidates?.[0]?.content?.parts?.[0]?.text || analytics.summaryText);
-        } catch {
-            setAiAnswer(analytics.summaryText);
+            if (!response.ok) {
+                throw new Error(data.error || 'AI so‘rovida xatolik');
+            }
+
+            setAiAnswer(data.answer || analytics.summaryText);
+        } catch (err) {
+            setAiAnswer(err.message ? `Xatolik: ${err.message}` : analytics.summaryText);
         } finally {
             setAskingAi(false);
         }
